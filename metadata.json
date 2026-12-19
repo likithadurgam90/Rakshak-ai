@@ -1,0 +1,11 @@
+{
+  "name": "Rakshak AI",
+  "description": "Multilingual Police Complaint Portal with an eco-friendly AI assistant supporting all languages, voice input, and guided filing.",
+  "requestFramePermissions": [
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "entities": {
+    "Complaint": {
+      "title": "Complaint",
+      "description": "A police complaint filed by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "location": { "type": "string", "maxLength": 400 },
+        "incidentType": { "type": "string", "maxLength": 100 },
+        "dateTime": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 4000 },
+        "originalLanguage": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Closed"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "sentiment": { "type": "string", "maxLength": 120 },
+        "urgency": { "type": "string", "enum": ["Low", "Medium", "High", "Critical"] },
+        "geo": {
+          "type": "object",
+          "properties": {
+            "lat": { "type": "number" },
+            "lng": { "type": "number" }
+          }
+        }
+      },
+      "required": ["userId", "name", "incidentType", "description", "status", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "A user of the Rakshak AI platform.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "SavedRecord": {
+      "title": "SavedRecord",
+      "description": "A saved voice conversation, live translation, or audio transcription record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "kind": { "type": "string", "enum": ["voice", "translation", "transcription"] },
+        "title": { "type": "string", "maxLength": 160 },
+        "sourceLanguage": { "type": "string", "maxLength": 64 },
+        "targetLanguage": { "type": "string", "maxLength": 64 },
+        "sourceText": { "type": "string", "maxLength": 8000 },
+        "outputText": { "type": "string", "maxLength": 8000 },
+        "createdAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["userId", "kind", "title", "sourceText", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/complaints/{complaintId}": {
+      "schema": "Complaint",
+      "description": "Collection of police complaints."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Collection of user profiles."
+    },
+    "/records/{recordId}": {
+      "schema": "SavedRecord",
+      "description": "Saved voice, translation, and transcription records owned by a user."
+    }
+  }
+}

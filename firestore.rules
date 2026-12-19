@@ -1,0 +1,108 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+         (request.auth.token.email == "likithadurgam90@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUserCreate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.email is string && data.email.size() <= 254 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 160)) &&
+        data.role == 'user' &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    function isValidComplaint(data) {
+      return data.keys().hasAll(['userId', 'name', 'incidentType', 'description', 'status', 'createdAt']) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'name', 'location', 'incidentType', 'dateTime',
+          'description', 'originalLanguage', 'status', 'createdAt',
+          'sentiment', 'urgency', 'geo', 'timestamp'
+        ]) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 400)) &&
+        data.incidentType is string && data.incidentType.size() > 0 && data.incidentType.size() <= 100 &&
+        (!('dateTime' in data) || (data.dateTime is string && data.dateTime.size() <= 120)) &&
+        data.description is string && data.description.size() > 0 && data.description.size() <= 4000 &&
+        (!('originalLanguage' in data) || (data.originalLanguage is string && data.originalLanguage.size() <= 64)) &&
+        data.status in ['Pending', 'In Progress', 'Closed'] &&
+        data.createdAt is string && data.createdAt.size() <= 64 &&
+        (!('sentiment' in data) || (data.sentiment is string && data.sentiment.size() <= 120)) &&
+        (!('urgency' in data) || data.urgency in ['Low', 'Medium', 'High', 'Critical']) &&
+        (!('geo' in data) || (data.geo is map && data.geo.keys().hasOnly(['lat', 'lng']) && data.geo.lat is number && data.geo.lng is number));
+    }
+
+    function isValidRecord(data) {
+      return data.keys().hasAll(['userId', 'kind', 'title', 'sourceText', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'kind', 'title', 'sourceLanguage', 'targetLanguage', 'sourceText', 'outputText', 'createdAt']) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.kind in ['voice', 'translation', 'transcription'] &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 160 &&
+        (!('sourceLanguage' in data) || (data.sourceLanguage is string && data.sourceLanguage.size() <= 64)) &&
+        (!('targetLanguage' in data) || (data.targetLanguage is string && data.targetLanguage.size() <= 64)) &&
+        data.sourceText is string && data.sourceText.size() <= 8000 &&
+        (!('outputText' in data) || (data.outputText is string && data.outputText.size() <= 8000)) &&
+        data.createdAt is string && data.createdAt.size() <= 64;
+    }
+
+    // Connection health check (non-PII)
+    match /test/{docId} {
+      allow read: if false;
+    }
+
+    // User profiles (PII isolated to owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserCreate(request.resource.data, userId);
+      allow update: if isValidId(userId) && isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'displayName']);
+      allow delete: if false;
+    }
+
+    // Complaints
+    match /complaints/{complaintId} {
+      allow get: if isValidId(complaintId) && isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(complaintId) && isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.status == 'Pending' &&
+        isValidComplaint(request.resource.data);
+      allow update: if isValidId(complaintId) && isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        request.resource.data.status in ['Pending', 'In Progress', 'Closed'];
+      allow delete: if isValidId(complaintId) && isAdmin();
+    }
+
+    // Saved voice, translation, and transcription records
+    match /records/{recordId} {
+      allow get: if isValidId(recordId) && isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(recordId) && isAuthenticated() &&
+        request.resource.data.userId == request.auth.uid &&
+        isValidRecord(request.resource.data);
+      allow update: if false;
+      allow delete: if isValidId(recordId) && isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+    }
+  }
+}
